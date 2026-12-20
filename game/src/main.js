@@ -211,7 +211,7 @@
 
         <div style="display:flex; gap:15px; margin-bottom:20px;">
           <!-- Aircraft Selector -->
-          <div style="flex:1; background:rgba(0,0,0,0.4); padding:12px; border-radius:6px; border:1px solid rgba(255,255,255,0.1);">
+          <div style="flex:1; background:rgba(0,0,0,0.4); padding:12px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); max-height:220px; overflow-y:auto;">
             <h3 style="margin-top:0; color:#4af;">Aircraft Fleet</h3>
             <div style="display:flex; flex-direction:column; gap:8px;">
     `;
@@ -271,15 +271,31 @@
           <h3 style="margin-top:0; color:#4af;">Sortie Board (Select Mission to Fly)</h3>
     `;
 
-    for (let c = 0; c < 6; c++) {
-      const chSorties = sortiesList.filter(s => s.chapter === (c + 1) || s.chapter === c);
-      if (chSorties.length === 0) continue;
-      html += `<div style="margin-bottom:10px;"><strong style="color:#fd4;">Chapter ${c + 1}</strong><div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:5px;">`;
-      chSorties.forEach((sortie) => {
+    const chapterMap = new Map();
+    const chapters = [];
+    sortiesList.forEach(sortie => {
+      const ch = sortie.chapter || 1;
+      if (!chapterMap.has(ch)) {
+        chapterMap.set(ch, {
+          chapter: ch,
+          chapterName: sortie.chapterName || ('Chapter ' + ch),
+          sorties: []
+        });
+        chapters.push(ch);
+      }
+      chapterMap.get(ch).sorties.push(sortie);
+    });
+    chapters.sort((a, b) => a - b);
+
+    chapters.forEach(ch => {
+      const chObj = chapterMap.get(ch);
+      html += `<div style="margin-bottom:10px;"><strong style="color:#fd4;">Chapter ${chObj.chapter} — ${chObj.chapterName}</strong><div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:5px;">`;
+      chObj.sorties.forEach((sortie) => {
+        const sIdx = sortiesList.indexOf(sortie);
         const locked = sortie.id > profile.unlockedSortie && sortie.id !== undefined;
         const grade = profile.bestGrades[sortie.id] || '-';
         html += `
-          <div onclick="${locked ? '' : `window.FG.game.startSortie(${sortie.id ? sortiesList.indexOf(sortie) : 0})`}" style="background:${locked ? 'rgba(50,50,50,0.3)' : 'rgba(40,120,200,0.2)'}; border:1px solid ${locked ? '#444' : '#4af'}; padding:8px; border-radius:4px; cursor:${locked ? 'not-allowed' : 'pointer'}; opacity:${locked ? 0.5 : 1};">
+          <div onclick="${locked ? '' : `window.FG.game.startSortie(${sIdx})`}" style="background:${locked ? 'rgba(50,50,50,0.3)' : 'rgba(40,120,200,0.2)'}; border:1px solid ${locked ? '#444' : '#4af'}; padding:8px; border-radius:4px; cursor:${locked ? 'not-allowed' : 'pointer'}; opacity:${locked ? 0.5 : 1};">
             <div style="display:flex; justify-content:space-between; font-weight:bold;">
               <span>[${sortie.type}] ${sortie.name}</span>
               <span style="color:#ff4;">Grade: ${grade}</span>
@@ -292,7 +308,7 @@
         `;
       });
       html += `</div></div>`;
-    }
+    });
 
     html += `
         </div>
