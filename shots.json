@@ -1,0 +1,18 @@
+[
+  {
+    "name": "1-ring.jpg",
+    "query": "?shot=ring&seed=7"
+  },
+  {
+    "name": "2-runway.jpg",
+    "query": "?shot=runway&seed=7"
+  },
+  {
+    "name": "3-board.jpg",
+    "query": "?shot=board&seed=7"
+  },
+  {
+    "name": "4-storm.jpg",
+    "query": "?shot=storm&seed=7"
+  }
+]
