@@ -199,6 +199,22 @@
   function renderHangarBoard() {
     const rankTitle = profile.unlockedSortie >= 30 ? 'Ace Pilot' : profile.unlockedSortie >= 18 ? 'Veteran' : profile.unlockedSortie >= 6 ? 'Aviator' : 'Cadet';
     
+    const chapterMap = new Map();
+    const chapters = [];
+    sortiesList.forEach(sortie => {
+      const ch = sortie.chapter || 1;
+      if (!chapterMap.has(ch)) {
+        chapterMap.set(ch, {
+          chapter: ch,
+          chapterName: sortie.chapterName || ('Chapter ' + ch),
+          sorties: []
+        });
+        chapters.push(ch);
+      }
+      chapterMap.get(ch).sorties.push(sortie);
+    });
+    chapters.sort((a, b) => a - b);
+
     let html = `
       <div class="hangar-container" style="padding:20px; color:#fff; font-family:sans-serif; max-width:900px; margin:0 auto; background:rgba(10,15,25,0.85); border-radius:8px; border:1px solid rgba(255,255,255,0.2); max-height:90vh; overflow-y:auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:10px; margin-bottom:15px;">
@@ -207,6 +223,28 @@
             Rank: <strong style="color:#fd4;">${rankTitle}</strong> | 
             Credits: <strong style="color:#4f4;">${profile.credits} cr</strong>
           </div>
+        </div>
+
+        <!-- Compact Summary Strip -->
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:12px; font-size:12px;">
+          <span style="background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; border:1px solid rgba(255,255,255,0.2);">Sorties: <strong>${sortiesList.length}</strong></span>
+          <span style="background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; border:1px solid rgba(255,255,255,0.2);">Chapters: <strong>${chapters.length}</strong></span>
+          <span style="background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; border:1px solid rgba(255,255,255,0.2);">Aircraft: <strong>${aircraftList.length}</strong></span>
+          <span style="background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; border:1px solid rgba(255,255,255,0.2);">Refits: <strong>${refitsList.length}</strong></span>
+          ${(() => {
+            const tc = {};
+            sortiesList.forEach(s => { if (s.type) tc[s.type] = (tc[s.type] || 0) + 1; });
+            return Object.keys(tc).map(t => `<span style="background:rgba(70,130,180,0.3); padding:3px 8px; border-radius:12px; border:1px solid #4af;">${t}: <strong>${tc[t]}</strong></span>`).join('');
+          })()}
+        </div>
+
+        <!-- Chapter Progress Row -->
+        <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:15px; padding-bottom:4px; font-size:12px;">
+          <span style="color:#aaa; align-self:center; font-weight:bold; margin-right:4px;">Chapters:</span>
+          ${chapters.map(ch => {
+            const chObj = chapterMap.get(ch);
+            return `<a href="#ch-${ch}" style="text-decoration:none; color:#fff; background:rgba(255,255,255,0.08); padding:4px 8px; border-radius:4px; border:1px solid rgba(255,255,255,0.2); white-space:nowrap; display:inline-block;">Ch ${ch}: <strong style="color:#4af;">${chObj.sorties.length}</strong></a>`;
+          }).join('')}
         </div>
 
         <div style="display:flex; gap:15px; margin-bottom:20px;">
@@ -271,25 +309,9 @@
           <h3 style="margin-top:0; color:#4af;">Sortie Board (Select Mission to Fly)</h3>
     `;
 
-    const chapterMap = new Map();
-    const chapters = [];
-    sortiesList.forEach(sortie => {
-      const ch = sortie.chapter || 1;
-      if (!chapterMap.has(ch)) {
-        chapterMap.set(ch, {
-          chapter: ch,
-          chapterName: sortie.chapterName || ('Chapter ' + ch),
-          sorties: []
-        });
-        chapters.push(ch);
-      }
-      chapterMap.get(ch).sorties.push(sortie);
-    });
-    chapters.sort((a, b) => a - b);
-
     chapters.forEach(ch => {
       const chObj = chapterMap.get(ch);
-      html += `<div style="margin-bottom:10px;"><strong style="color:#fd4;">Chapter ${chObj.chapter} — ${chObj.chapterName}</strong><div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:5px;">`;
+      html += `<div id="ch-${ch}" style="margin-bottom:15px;"><strong style="color:#fd4;">Chapter ${chObj.chapter} — ${chObj.chapterName}</strong><div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:5px;">`;
       chObj.sorties.forEach((sortie) => {
         const sIdx = sortiesList.indexOf(sortie);
         const locked = sortie.id > profile.unlockedSortie && sortie.id !== undefined;

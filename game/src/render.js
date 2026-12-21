@@ -138,7 +138,7 @@ FG.Render = (function() {
       ctx.fill();
     }
 
-    // Volcanic cones with light and shadow faces, crater glow, and drifting smoke plumes
+    // Volcanic cones with two-tone shaded faces, ridge lines, glowing crater with lava streaks, and layered translucent smoke puffs drifting sideways
     for (let i = 0; i < 3; i++) {
       let baseWidth = w * 0.34;
       let peakHeight = horizonY * (0.35 + i * 0.07);
@@ -165,7 +165,17 @@ FG.Render = (function() {
       ctx.closePath();
       ctx.fill();
 
-      // Crater glow (orange/red lava rim)
+      // Ridge lines running down the cone slopes
+      ctx.strokeStyle = isStorm ? '#0f172a' : (isNight ? '#030712' : '#0f2920');
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(mX, horizonY - peakHeight);
+      ctx.lineTo(mX - baseWidth * 0.25, horizonY);
+      ctx.moveTo(mX, horizonY - peakHeight);
+      ctx.lineTo(mX + baseWidth * 0.25, horizonY);
+      ctx.stroke();
+
+      // Glowing crater
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
       ctx.ellipse(mX, horizonY - peakHeight + 3, 16, 5, 0, 0, Math.PI * 2);
@@ -175,22 +185,33 @@ FG.Render = (function() {
       ctx.ellipse(mX, horizonY - peakHeight + 3, 10, 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Drifting smoke plume from volcano
+      // Lava streaks flowing down from crater
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mX - 4, horizonY - peakHeight + 5);
+      ctx.quadraticCurveTo(mX - 8, horizonY - peakHeight * 0.5, mX - baseWidth * 0.1, horizonY);
+      ctx.moveTo(mX + 4, horizonY - peakHeight + 5);
+      ctx.quadraticCurveTo(mX + 10, horizonY - peakHeight * 0.6, mX + baseWidth * 0.15, horizonY);
+      ctx.stroke();
+
+      // Layered translucent smoke puffs drifting sideways
       ctx.save();
-      ctx.fillStyle = isStorm ? 'rgba(100, 116, 139, 0.7)' : (isNight ? 'rgba(30, 41, 59, 0.65)' : 'rgba(226, 232, 240, 0.75)');
       let smokeTime = time * 0.7 + i * 2.5;
-      for (let s = 0; s < 5; s++) {
-        let syOffset = (smokeTime + s * 1.1) % 5.0;
-        let sxOffset = Math.sin(smokeTime * 1.3 + s) * (12 + s * 9) + syOffset * 8;
-        let sRadius = 10 + s * 6 + syOffset * 6;
+      for (let s = 0; s < 6; s++) {
+        let syOffset = (smokeTime + s * 0.9) % 5.5;
+        let sxOffset = Math.sin(smokeTime * 1.1 + s) * (15 + s * 8) + syOffset * 14;
+        let sRadius = 12 + s * 5 + syOffset * 5;
+        let alpha = Math.max(0, 0.65 - syOffset * 0.11);
+        ctx.fillStyle = isStorm ? `rgba(100, 116, 139, ${alpha})` : (isNight ? `rgba(30, 41, 59, ${alpha})` : `rgba(226, 232, 240, ${alpha})`);
         ctx.beginPath();
-        ctx.arc(mX + sxOffset, horizonY - peakHeight - syOffset * 16, sRadius, 0, Math.PI * 2);
+        ctx.arc(mX + sxOffset, horizonY - peakHeight - syOffset * 18, sRadius, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // 2. Sea / Ocean surface below horizon: vertical gradient with sun glint path, soft wave bands, foam near shores, and no harsh debug wireframe grid
+    // 2. Sea / Ocean surface below horizon: vertical gradient, soft broken sun-glint path (no solid wedge), and subtle wave sparkle lines
     const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
     groundGrad.addColorStop(0, isNight ? '#091026' : (isStorm ? '#15222e' : '#1d4ed8'));
     groundGrad.addColorStop(0.5, isNight ? '#060a17' : (isStorm ? '#0f172a' : '#1e40af'));
@@ -198,23 +219,25 @@ FG.Render = (function() {
     ctx.fillStyle = groundGrad;
     ctx.fillRect(0, horizonY, w, h - horizonY);
 
-    // Sun glint path on water (subtle specular golden/bright shimmer under the sun)
+    // Soft broken sun-glint path on water (no solid wedge)
     ctx.save();
-    const glintGrad = ctx.createLinearGradient(w * 0.75, horizonY, w * 0.5, h);
-    glintGrad.addColorStop(0, isDusk ? 'rgba(255, 215, 0, 0.25)' : (isStorm ? 'rgba(203, 213, 225, 0.12)' : 'rgba(254, 240, 138, 0.22)'));
-    glintGrad.addColorStop(0.4, 'rgba(255, 255, 255, 0.08)');
-    glintGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = glintGrad;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.73, horizonY);
-    ctx.lineTo(w * 0.77, horizonY);
-    ctx.lineTo(w * 0.75 + w * 0.15, h);
-    ctx.lineTo(w * 0.75 - w * 0.15, h);
-    ctx.closePath();
-    ctx.fill();
+    let glintTime = time * 2;
+    for (let g = 0; g < 22; g++) {
+      let gFactor = g / 22;
+      let gY = horizonY + gFactor * (h - horizonY);
+      let gSpread = (0.05 + gFactor * 0.35) * w;
+      let gX = w * 0.75 + Math.sin(glintTime + g * 3.7) * (gSpread * 0.4);
+      let gAlpha = (1 - gFactor) * (isDusk ? 0.4 : (isStorm ? 0.15 : 0.3));
+      let gSize = (3 + gFactor * 8);
+
+      ctx.fillStyle = isDusk ? `rgba(255, 215, 0, ${gAlpha})` : (isStorm ? `rgba(203, 213, 225, ${gAlpha})` : `rgba(254, 240, 138, ${gAlpha})`);
+      ctx.beginPath();
+      ctx.ellipse(gX, gY, gSize * 2.5, gSize * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // Soft wave bands rippling across the water surface (gentle horizontal wave curves moving with speed)
+    // Soft wave bands rippling across water surface with subtle wave sparkle lines
     ctx.save();
     ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1.5;
@@ -223,65 +246,135 @@ FG.Render = (function() {
       let tFactor = (y - horizonY) / (h - horizonY);
       ctx.beginPath();
       ctx.moveTo(0, y);
-      // Gentle sine wave undulation across width
       for (let x = 0; x <= w; x += 40) {
         let waveY = y + Math.sin(x * 0.02 + time * 3 + y * 0.05) * (4 * tFactor);
         ctx.lineTo(x, waveY);
       }
       ctx.stroke();
+
+      // Subtle wave sparkle lines
+      if (!isNight) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let sx = 80; sx < w; sx += 160) {
+          let spX = (sx + time * 20 + y) % w;
+          let spY = y + Math.sin(spX * 0.02 + time * 3 + y * 0.05) * (4 * tFactor);
+          ctx.fillRect(spX, spY - 1, 6, 2);
+        }
+      }
     }
     ctx.restore();
 
-    // Island terrain patches, green slopes with darker forest patches, sandy shore ring, and tiny buildings/lighthouse
+    // Island terrain patches, shaded relief with lighter meadow, darker forest patches, beach rim with surf foam edge, tiny village houses, lighthouse with light beam, and scattered trees as small dark cones
     ctx.save();
-    // Coastal island base land
     let islandX = w * 0.22;
     let islandY = horizonY + (h - horizonY) * 0.35;
 
-    // Sandy shore ring
+    // Beach rim
     ctx.fillStyle = '#d4a373';
     ctx.beginPath();
     ctx.ellipse(islandX, islandY, w * 0.28, (h - horizonY) * 0.22, 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Foam near shores (white frothing ring around island coast)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    // Surf foam edge around beach rim
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(islandX, islandY, w * 0.29, (h - horizonY) * 0.23, 0.2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Green slopes with darker forest patches
-    ctx.fillStyle = '#2d6a4f';
+    // Lighter meadow base
+    ctx.fillStyle = '#40916c';
     ctx.beginPath();
-    ctx.ellipse(islandX, islandY - 10, w * 0.23, (h - horizonY) * 0.17, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(islandX, islandY - 8, w * 0.24, (h - horizonY) * 0.18, 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Darker forest patch on slope
+    // Darker forest patches
     ctx.fillStyle = '#1b4332';
     ctx.beginPath();
-    ctx.ellipse(islandX - w * 0.06, islandY - 5, w * 0.09, (h - horizonY) * 0.08, 0.3, 0, Math.PI * 2);
+    ctx.ellipse(islandX - w * 0.08, islandY - 4, w * 0.10, (h - horizonY) * 0.09, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(islandX + w * 0.06, islandY + 12, w * 0.08, (h - horizonY) * 0.07, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // A few tiny buildings and a lighthouse on the island
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(islandX + w * 0.05, islandY - 20, 10, 8);
-    ctx.fillRect(islandX + w * 0.08, islandY - 15, 8, 7);
+    // Scattered trees as small dark cones across the meadow/forest
+    ctx.fillStyle = '#081c15';
+    let treeOffsets = [
+      { dx: -w * 0.14, dy: -horizonY * 0.04 },
+      { dx: -w * 0.10, dy: horizonY * 0.02 },
+      { dx: -w * 0.02, dy: -horizonY * 0.08 },
+      { dx: w * 0.02, dy: horizonY * 0.05 },
+      { dx: w * 0.12, dy: -horizonY * 0.02 },
+      { dx: w * 0.15, dy: horizonY * 0.06 }
+    ];
+    for (let tr of treeOffsets) {
+      let tx = islandX + tr.dx;
+      let ty = islandY + tr.dy;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - 10);
+      ctx.lineTo(tx - 5, ty + 2);
+      ctx.lineTo(tx + 5, ty + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Tiny village houses
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(islandX + w * 0.04, islandY - 22, 12, 8);
+    ctx.fillStyle = '#991b1b'; // roof
+    ctx.beginPath();
+    ctx.moveTo(islandX + w * 0.04 - 2, islandY - 22);
+    ctx.lineTo(islandX + w * 0.04 + 6, islandY - 29);
+    ctx.lineTo(islandX + w * 0.04 + 14, islandY - 22);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(islandX + w * 0.08, islandY - 14, 10, 7);
 
     // Lighthouse tower
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(islandX - w * 0.08 - 4, islandY + 10);
-    ctx.lineTo(islandX - w * 0.08 + 4, islandY + 10);
-    ctx.lineTo(islandX - w * 0.08 + 2, islandY - 18);
-    ctx.lineTo(islandX - w * 0.08 - 2, islandY - 18);
+    ctx.moveTo(islandX - w * 0.08 - 5, islandY + 12);
+    ctx.lineTo(islandX - w * 0.08 + 5, islandY + 12);
+    ctx.lineTo(islandX - w * 0.08 + 2, islandY - 20);
+    ctx.lineTo(islandX - w * 0.08 - 2, islandY - 20);
     ctx.closePath();
     ctx.fill();
-    // Lighthouse beacon light
+    // Lighthouse red bands
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(islandX - w * 0.08 - 3.5, islandY - 4);
+    ctx.lineTo(islandX - w * 0.08 + 3.5, islandY - 4);
+    ctx.moveTo(islandX - w * 0.08 - 2.8, islandY - 12);
+    ctx.lineTo(islandX - w * 0.08 + 2.8, islandY - 12);
+    ctx.stroke();
+
+    // Lighthouse beacon light & sweeping light beam
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(islandX - w * 0.08, islandY - 20, 5, 0, Math.PI * 2);
+    ctx.arc(islandX - w * 0.08, islandY - 22, 5, 0, Math.PI * 2);
     ctx.fill();
+
+    // Sweeping light beam from lighthouse
+    ctx.save();
+    let beamAngle = time * 2;
+    let beamX = islandX - w * 0.08;
+    let beamY = islandY - 22;
+    let beamGrad = ctx.createRadialGradient(beamX, beamY, 5, beamX, beamY, 120);
+    beamGrad.addColorStop(0, 'rgba(250, 204, 21, 0.65)');
+    beamGrad.addColorStop(0.5, 'rgba(254, 240, 138, 0.25)');
+    beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(beamX, beamY);
+    let bAng1 = beamAngle;
+    let bAng2 = beamAngle + 0.6;
+    ctx.arc(beamX, beamY, 130, bAng1, bAng2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     ctx.restore();
 
@@ -427,16 +520,33 @@ FG.Render = (function() {
         ctx.restore();
       }
 
-      // Target text / indicator
+      // Target text / indicator beside the ring with a leader tick
+      const labelX = ringCX + ringRadius + 26;
+      const labelY = ringCY;
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ringCX + ringRadius, ringCY);
+      ctx.lineTo(labelX - 4, ringCY);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(labelX - 4, ringCY - 16, 172, 32);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(labelX - 4, ringCY - 16, 172, 32);
+
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TARGET OBJECTIVE', ringCX, ringCY - ringRadius - 20);
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TARGET OBJECTIVE', labelX + 6, ringCY);
 
       ctx.restore();
     }
 
-    // 4. Aircraft drawn from behind-above at lower center: detailed chase-view plane with gradient fuselage, canopy highlight, swept wings with dihedral and aligned livery stripes, tail fin, stabilisers, radial cowling, propeller vertical ellipse, nav lights, and panel lines.
+    // 4. Aircraft drawn from behind-above at lower center: detailed chase-view plane with gradient fuselage, canopy highlight, swept wings with thickness edge and aileron lines, aligned livery stripes, tail fin, stabilisers, radial cowling, propeller vertical ellipse, soft shadow ellipse, nav lights, and panel lines.
     const ax = w * 0.5;
     const ay = h * 0.76;
     const aScale = w * 0.135;
@@ -449,11 +559,22 @@ FG.Render = (function() {
     ctx.translate(0, -p * 30);
     ctx.scale(1, Math.max(0.2, Math.min(1.8, 1 - p * 0.25)));
 
+    // Soft shadow ellipse on sea/ground below
+    ctx.save();
+    ctx.translate(0, aScale * 0.85);
+    ctx.scale(1, 0.38);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 0, aScale * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     // Shaded fuselage with gradient (tapered continuous nose)
     const fuselageGrad = ctx.createLinearGradient(-aScale * 0.12, 0, aScale * 0.12, 0);
-    fuselageGrad.addColorStop(0, '#991b1b');
-    fuselageGrad.addColorStop(0.5, '#ef4444');
-    fuselageGrad.addColorStop(1, '#7f1d1d');
+    fuselageGrad.addColorStop(0, '#7f1d1d');
+    fuselageGrad.addColorStop(0.3, '#dc2626');
+    fuselageGrad.addColorStop(0.7, '#ef4444');
+    fuselageGrad.addColorStop(1, '#991b1b');
     ctx.fillStyle = fuselageGrad;
     ctx.beginPath();
     ctx.moveTo(0, -aScale * 0.65);
@@ -469,28 +590,40 @@ FG.Render = (function() {
     ctx.stroke();
 
     // Panel lines on fuselage
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(-aScale * 0.11, -aScale * 0.1);
     ctx.lineTo(aScale * 0.11, -aScale * 0.1);
-    ctx.moveTo(-aScale * 0.10, aScale * 0.2);
-    ctx.lineTo(aScale * 0.10, aScale * 0.2);
+    ctx.moveTo(-aScale * 0.10, aScale * 0.18);
+    ctx.lineTo(aScale * 0.10, aScale * 0.18);
+    ctx.moveTo(-aScale * 0.08, aScale * 0.38);
+    ctx.lineTo(aScale * 0.08, aScale * 0.38);
     ctx.stroke();
 
     // Tapered radial cowling at nose continuous with fuselage (no floating ball)
     const cowlingGrad = ctx.createRadialGradient(0, -aScale * 0.65, 1, 0, -aScale * 0.65, aScale * 0.12);
-    cowlingGrad.addColorStop(0, '#64748b');
+    cowlingGrad.addColorStop(0, '#94a3b8');
+    cowlingGrad.addColorStop(0.6, '#64748b');
     cowlingGrad.addColorStop(1, '#334155');
     ctx.fillStyle = cowlingGrad;
     ctx.beginPath();
-    ctx.arc(0, -aScale * 0.65, aScale * 0.10, 0, Math.PI * 2);
+    ctx.arc(0, -aScale * 0.65, aScale * 0.11, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Swept wings back with dihedral and shading
+    // Left Wing thickness edge & main slab
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(0, -aScale * 0.15);
+    ctx.lineTo(-aScale * 0.84, aScale * 0.12);
+    ctx.lineTo(-aScale * 0.74, aScale * 0.35);
+    ctx.lineTo(0, aScale * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
     ctx.moveTo(0, -aScale * 0.15);
@@ -499,9 +632,19 @@ FG.Render = (function() {
     ctx.lineTo(0, aScale * 0.15);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+
+    // Right Wing thickness edge & main slab
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.moveTo(0, -aScale * 0.15);
+    ctx.lineTo(aScale * 0.84, aScale * 0.12);
+    ctx.lineTo(aScale * 0.74, aScale * 0.35);
+    ctx.lineTo(0, aScale * 0.18);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
@@ -515,10 +658,20 @@ FG.Render = (function() {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Contrasting livery stripes on wings aligned with wing angle
+    // Aileron lines on wingtips
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-aScale * 0.65, aScale * 0.22);
+    ctx.lineTo(-aScale * 0.50, aScale * 0.27);
+    ctx.moveTo(aScale * 0.65, aScale * 0.22);
+    ctx.lineTo(aScale * 0.50, aScale * 0.27);
+    ctx.stroke();
+
+    // Contrasting livery stripes on wings following wing angle
     ctx.fillStyle = '#2563eb';
     ctx.beginPath();
-    ctx.moveTo(-aScale * 0.28, aScale * -0.02);
+    ctx.moveTo(-aScale * 0.28, -aScale * 0.02);
     ctx.lineTo(-aScale * 0.54, aScale * 0.12);
     ctx.lineTo(-aScale * 0.44, aScale * 0.19);
     ctx.lineTo(-aScale * 0.20, aScale * 0.05);
@@ -526,7 +679,7 @@ FG.Render = (function() {
     ctx.fill();
 
     ctx.beginPath();
-    ctx.moveTo(aScale * 0.28, aScale * -0.02);
+    ctx.moveTo(aScale * 0.28, -aScale * 0.02);
     ctx.lineTo(aScale * 0.54, aScale * 0.12);
     ctx.lineTo(aScale * 0.44, aScale * 0.19);
     ctx.lineTo(aScale * 0.20, aScale * 0.05);
@@ -537,11 +690,11 @@ FG.Render = (function() {
     ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
     ctx.moveTo(0, aScale * 0.42);
-    ctx.lineTo(-aScale * 0.32, aScale * 0.62);
-    ctx.lineTo(-aScale * 0.25, aScale * 0.68);
-    ctx.lineTo(0, aScale * 0.55);
-    ctx.lineTo(aScale * 0.25, aScale * 0.68);
-    ctx.lineTo(aScale * 0.32, aScale * 0.62);
+    ctx.lineTo(-aScale * 0.30, aScale * 0.60);
+    ctx.lineTo(-aScale * 0.24, aScale * 0.65);
+    ctx.lineTo(0, aScale * 0.52);
+    ctx.lineTo(aScale * 0.24, aScale * 0.65);
+    ctx.lineTo(aScale * 0.30, aScale * 0.60);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#64748b';
@@ -552,40 +705,40 @@ FG.Render = (function() {
     ctx.fillStyle = '#dc2626';
     ctx.beginPath();
     ctx.moveTo(0, aScale * 0.38);
-    ctx.lineTo(0, aScale * 0.70);
-    ctx.lineTo(-aScale * 0.16, aScale * 0.78);
-    ctx.lineTo(-aScale * 0.10, aScale * 0.42);
+    ctx.lineTo(0, aScale * 0.66);
+    ctx.lineTo(-aScale * 0.15, aScale * 0.74);
+    ctx.lineTo(-aScale * 0.09, aScale * 0.42);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#991b1b';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Canopy highlight
+    // Canopy with sky reflection highlight
     const canopyGrad = ctx.createLinearGradient(0, -aScale * 0.32, 0, -aScale * 0.1);
-    canopyGrad.addColorStop(0, '#93c5fd');
-    canopyGrad.addColorStop(0.5, '#3b82f6');
+    canopyGrad.addColorStop(0, '#bfdbfe');
+    canopyGrad.addColorStop(0.4, '#3b82f6');
     canopyGrad.addColorStop(1, '#1e3a8a');
     ctx.fillStyle = canopyGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -aScale * 0.20, aScale * 0.08, aScale * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -aScale * 0.20, aScale * 0.085, aScale * 0.17, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.beginPath();
-    ctx.ellipse(-aScale * 0.025, -aScale * 0.23, aScale * 0.025, aScale * 0.07, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-aScale * 0.03, -aScale * 0.24, aScale * 0.025, aScale * 0.075, -0.25, 0, Math.PI * 2);
     ctx.fill();
 
-    // Propeller disc vertical ellipse hugging the nose (no horizontal line across the ring)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    // Translucent propeller blur disc hugging the nose
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.beginPath();
-    ctx.ellipse(0, -aScale * 0.68, aScale * 0.07, aScale * 0.22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -aScale * 0.68, aScale * 0.08, aScale * 0.24, 0, 0, Math.PI * 2);
     ctx.fill();
-    let propAngle = time * 60;
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+    let propAngle = time * 65;
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    let pCos = Math.cos(propAngle) * 0.07;
-    let pSin = Math.sin(propAngle) * 0.22;
+    let pCos = Math.cos(propAngle) * 0.08;
+    let pSin = Math.sin(propAngle) * 0.24;
     ctx.moveTo(-pCos, -aScale * 0.68 - pSin);
     ctx.lineTo(pCos, -aScale * 0.68 + pSin);
     ctx.moveTo(-pSin, -aScale * 0.68 + pCos);
@@ -607,9 +760,9 @@ FG.Render = (function() {
     let blink = Math.floor(time * 6) % 2 === 0;
     if (blink) {
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(-aScale * 0.82, aScale * 0.10, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-aScale * 0.82, aScale * 0.10, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#22c55e';
-      ctx.beginPath(); ctx.arc(aScale * 0.82, aScale * 0.10, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(aScale * 0.82, aScale * 0.10, 3.5, 0, Math.PI * 2); ctx.fill();
     }
 
     // Damage smoke (compacted near aircraft)
